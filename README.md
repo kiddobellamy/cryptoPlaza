@@ -1,105 +1,179 @@
-<a href="https://demo-nextjs-with-supabase.vercel.app/">
-  <img alt="Next.js and Supabase Starter Kit - the fastest way to build apps with Next.js and Supabase" src="https://demo-nextjs-with-supabase.vercel.app/opengraph-image.png">
-  <h1 align="center">Next.js and Supabase Starter Kit</h1>
-</a>
+A continuación, te proporciono un archivo README.md para tu proyecto de e-commerce con Next.js 15, Supabase y Coinbase Commerce. Este README describe el propósito del proyecto, los pasos para configurarlo, las dependencias, el flujo de pagos con criptomonedas y cómo manejar errores comunes como los que enfrentaste (por ejemplo, el error de products[0].price y el "Unexpected end of JSON input"). También incluye instrucciones para desarrolladores que quieran contribuir o ejecutar el proyecto.
 
-<p align="center">
- The fastest way to build apps with Next.js and Supabase
-</p>
+E-Commerce con Pagos en Criptomonedas
+Este es un proyecto de tienda en línea construido con Next.js 15, Supabase para la gestión de base de datos y autenticación, y Coinbase Commerce para procesar pagos en criptomonedas (BTC, ETH, USDC, etc.). Los usuarios pueden agregar productos al carrito, seleccionar una moneda preferida (USD o USDC), completar un formulario de checkout y pagar a través de un enlace de Coinbase Commerce. Los pagos se confirman mediante webhooks.
+Características
 
-<p align="center">
-  <a href="#features"><strong>Features</strong></a> ·
-  <a href="#demo"><strong>Demo</strong></a> ·
-  <a href="#deploy-to-vercel"><strong>Deploy to Vercel</strong></a> ·
-  <a href="#clone-and-run-locally"><strong>Clone and run locally</strong></a> ·
-  <a href="#feedback-and-issues"><strong>Feedback and issues</strong></a>
-  <a href="#more-supabase-examples"><strong>More Examples</strong></a>
-</p>
-<br/>
+Frontend: Interfaz de checkout con selector de moneda (USD/USDC), formulario de dirección y resumen del carrito.
+Backend: API routes en Next.js para crear cargos (charges) en Coinbase Commerce, gestionar órdenes en Supabase y escuchar webhooks para confirmaciones de pago.
+Base de datos: Supabase para autenticación de usuarios, productos, carrito y órdenes.
+Pagos en cripto: Integración con Coinbase Commerce API REST (sin usar SDK deprecated).
+Seguridad: Verificación de webhooks con firma HMAC y manejo de errores robusto.
 
-## Features
+Requisitos previos
 
-- Works across the entire [Next.js](https://nextjs.org) stack
-  - App Router
-  - Pages Router
-  - Middleware
-  - Client
-  - Server
-  - It just works!
-- supabase-ssr. A package to configure Supabase Auth to use cookies
-- Password-based authentication block installed via the [Supabase UI Library](https://supabase.com/ui/docs/nextjs/password-based-auth)
-- Styling with [Tailwind CSS](https://tailwindcss.com)
-- Components with [shadcn/ui](https://ui.shadcn.com/)
-- Optional deployment with [Supabase Vercel Integration and Vercel deploy](#deploy-your-own)
-  - Environment variables automatically assigned to Vercel project
+Node.js: v18 o superior.
+Cuenta en Supabase: Configura un proyecto con las tablas products, cart_items, orders, y order_items.
+Cuenta en Coinbase Commerce: Obtén una API Key y Webhook Secret desde el dashboard.
+Git: Para clonar el repositorio.
 
-## Demo
+Instalación
 
-You can view a fully working demo at [demo-nextjs-with-supabase.vercel.app](https://demo-nextjs-with-supabase.vercel.app/).
+Clona el repositorio:
+bashgit clone <url-del-repositorio>
+cd <nombre-del-proyecto>
 
-## Deploy to Vercel
+Instala dependencias:
+bashnpm install
+Dependencias principales:
 
-Vercel deployment will guide you through creating a Supabase account and project.
+next: 15.5.3
+@supabase/supabase-js: Para interactuar con Supabase.
+sonner: Para notificaciones toast.
+lucide-react: Para íconos.
+Otros: react, react-dom, @radix-ui/react-* (para componentes UI).
 
-After installation of the Supabase integration, all relevant environment variables will be assigned to the project so the deployment is fully functioning.
 
-[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fvercel%2Fnext.js%2Ftree%2Fcanary%2Fexamples%2Fwith-supabase&project-name=nextjs-with-supabase&repository-name=nextjs-with-supabase&demo-title=nextjs-with-supabase&demo-description=This+starter+configures+Supabase+Auth+to+use+cookies%2C+making+the+user%27s+session+available+throughout+the+entire+Next.js+app+-+Client+Components%2C+Server+Components%2C+Route+Handlers%2C+Server+Actions+and+Middleware.&demo-url=https%3A%2F%2Fdemo-nextjs-with-supabase.vercel.app%2F&external-id=https%3A%2F%2Fgithub.com%2Fvercel%2Fnext.js%2Ftree%2Fcanary%2Fexamples%2Fwith-supabase&demo-image=https%3A%2F%2Fdemo-nextjs-with-supabase.vercel.app%2Fopengraph-image.png)
+Configura variables de entorno:
+Crea un archivo .env.local en la raíz del proyecto con:
+envNEXT_PUBLIC_SUPABASE_URL=https://tu-proyecto.supabase.co
+NEXT_PUBLIC_SUPABASE_ANON_KEY=tu-anon-key
+COINBASE_COMMERCE_API_KEY=tu-api-key
+COINBASE_WEBHOOK_SECRET=tu-webhook-secret
 
-The above will also clone the Starter kit to your GitHub, you can clone that locally and develop locally.
+Configura Supabase:
+Asegúrate de tener las siguientes tablas en tu proyecto Supabase:
 
-If you wish to just develop locally and not deploy to Vercel, [follow the steps below](#clone-and-run-locally).
+products:
+sqlcreate table products (
+  id uuid primary key default uuid_generate_v4(),
+  name text not null,
+  price numeric not null,
+  images text[] not null
+);
 
-## Clone and run locally
+cart_items:
+sqlcreate table cart_items (
+  id uuid primary key default uuid_generate_v4(),
+  user_id uuid references auth.users(id),
+  product_id uuid references products(id),
+  quantity integer not null
+);
 
-1. You'll first need a Supabase project which can be made [via the Supabase dashboard](https://database.new)
+orders:
+sqlcreate table orders (
+  id uuid primary key default uuid_generate_v4(),
+  user_id uuid references auth.users(id),
+  total numeric not null,
+  status text not null,
+  shipping_address jsonb not null,
+  coinbase_charge_id text
+);
 
-2. Create a Next.js app using the Supabase Starter template npx command
+order_items:
+sqlcreate table order_items (
+  id uuid primary key default uuid_generate_v4(),
+  order_id uuid references orders(id),
+  product_id uuid references products(id),
+  quantity integer not null,
+  price numeric not null
+);
 
-   ```bash
-   npx create-next-app --example with-supabase with-supabase-app
-   ```
 
-   ```bash
-   yarn create next-app --example with-supabase with-supabase-app
-   ```
+Habilita Row Level Security (RLS) según necesites y configura índices si es necesario.
+Configura el webhook en Coinbase Commerce:
 
-   ```bash
-   pnpm create next-app --example with-supabase with-supabase-app
-   ```
+En el dashboard de Coinbase Commerce, crea un webhook apuntando a https://tu-dominio.com/api/webhook.
+Usa el COINBASE_WEBHOOK_SECRET para verificar firmas.
 
-3. Use `cd` to change into the app's directory
 
-   ```bash
-   cd with-supabase-app
-   ```
 
-4. Rename `.env.example` to `.env.local` and update the following:
+Uso
 
-   ```
-   NEXT_PUBLIC_SUPABASE_URL=[INSERT SUPABASE PROJECT URL]
-   NEXT_PUBLIC_SUPABASE_ANON_KEY=[INSERT SUPABASE PROJECT API ANON KEY]
-   ```
+Inicia el servidor de desarrollo:
+bashnpm run dev
+Abre http://localhost:3000 en tu navegador.
+Flujo de pago:
 
-   Both `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` can be found in [your Supabase project's API settings](https://supabase.com/dashboard/project/_?showConnect=true)
+Los usuarios inician sesión con Supabase Auth.
+Agregan productos al carrito (almacenados en cart_items).
+En /checkout, completan el formulario de dirección y seleccionan moneda (USD/USDC).
+El endpoint /api/create-charge crea un cargo en Coinbase Commerce y devuelve un hosted_url.
+El usuario es redirigido al hosted_url para pagar con cripto.
+Cuando el pago se confirma, Coinbase envía un webhook a /api/webhook, actualizando la orden a status: 'paid' en Supabase.
 
-5. You can now run the Next.js local development server:
 
-   ```bash
-   npm run dev
-   ```
+Estructura de archivos relevantes:
 
-   The starter kit should now be running on [localhost:3000](http://localhost:3000/).
+app/api/create-charge/route.ts: Crea cargos dinámicos en Coinbase y órdenes en Supabase.
+app/api/webhook/route.ts: Procesa webhooks de Coinbase para confirmar pagos.
+app/checkout/page.tsx: Página de checkout con formulario y resumen del carrito.
+stores/CartStore.ts: Zustand store para manejar el carrito en el frontend.
+lib/supabase/server.ts: Wrapper para cliente Supabase en el servidor.
 
-6. This template comes with the default shadcn/ui style initialized. If you instead want other ui.shadcn styles, delete `components.json` and [re-install shadcn/ui](https://ui.shadcn.com/docs/installation/next)
 
-> Check out [the docs for Local Development](https://supabase.com/docs/guides/getting-started/local-development) to also run Supabase locally.
 
-## Feedback and issues
+Manejo de errores comunes
 
-Please file feedback and issues over on the [Supabase GitHub org](https://github.com/supabase/supabase/issues/new/choose).
+"Unexpected end of JSON input" en /api/create-charge:
 
-## More Supabase examples
+Causa: Error runtime no capturado en el servidor (ej: item.products[0].price undefined si el producto no existe).
+Solución: Asegúrate de validar que cartItems contenga products[0] con price válido. Revisa el código en /api/create-charge.ts:
+tsif (cartItems.some(item => !item.products || !item.products[0] || typeof item.products[0].price !== 'number')) {
+  return NextResponse.json({ error: 'Ítems inválidos en carrito: datos de producto faltantes o corruptos' }, { status: 400 });
+}
 
-- [Next.js Subscription Payments Starter](https://github.com/vercel/nextjs-subscription-payments)
-- [Cookie-based Auth and the Next.js 13 App Router (free course)](https://youtube.com/playlist?list=PL5S4mPUpp4OtMhpnp93EFSo42iQ40XjbF)
-- [Supabase Auth and the Next.js App Router](https://github.com/supabase/supabase/tree/master/examples/auth/nextjs)
+Debug: Agrega console.log(cartItems) después de la query y verifica en los logs del servidor.
+
+
+"Property 'price' does not exist on type '{ name: any; price: any; images: any; }[]'":
+
+Causa: Supabase devuelve products como array en joins nested.
+Solución: Usa item.products[0].price. Para evitar errores TS, genera tipos con:
+bashnpx supabase gen types typescript --local > types/supabase.ts
+Luego, tipa cartItems como:
+tstype CartItem = {
+  product_id: string;
+  quantity: number;
+  products: Array<{ name: string; price: number; images: string[] }>;
+};
+
+
+
+"Invalid signature" en /api/webhook:
+
+Causa: COINBASE_WEBHOOK_SECRET incorrecto o body mal parseado.
+Solución: Verifica el secret en .env.local y usa req.text() para obtener el raw body.
+
+
+Cargos no creados en Coinbase:
+
+Causa: COINBASE_COMMERCE_API_KEY inválida o fetch fallido.
+Solución: Confirma la API key en el dashboard y revisa logs del servidor para errores HTTP.
+
+
+
+Webhook
+El webhook en /api/webhook escucha eventos como charge:confirmed y actualiza el estado de la orden en Supabase. Configura el endpoint en Coinbase Commerce y prueba con el modo sandbox.
+Notas adicionales
+
+Duración del hosted_url: Los cargos expiran en ~1 hora si no se pagan.
+Monedas soportadas: USD y USDC (1:1). Coinbase maneja conversiones a otras criptos (BTC, ETH, etc.).
+Sandbox: Usa el modo de prueba de Coinbase Commerce para simular pagos sin dinero real.
+OnchainKit: Opcionalmente, integra @coinbase/onchainkit para un botón de pago más interactivo en el frontend (requiere instalación adicional).
+
+Contribuir
+
+Crea un issue para reportar bugs o sugerir mejoras.
+Forkea el repositorio, crea una rama (git checkout -b feature/nueva-funcion) y haz un PR.
+Sigue las convenciones de código (ESLint, Prettier).
+
+Licencia
+MIT
+
+Notas para ti
+
+Este README asume que usas las tablas y el flujo descrito en nuestra conversación. Ajusta las secciones de esquema SQL si tus tablas difieren.
+Si necesitas soporte para OnchainKit (botón de pago sin backend), puedo añadir un ejemplo en el README o en CheckoutPage.tsx.
+Verifica que CartStore.ts esté correctamente tipado para evitar errores similares a price en el frontend (item.product.price).
+Si ves más errores (ej: logs del servidor), pásamelos y ajustamos.
